@@ -7,7 +7,8 @@
     "studio": "remotion studio",
     "render": "remotion render Tour out/Tour.mp4 && remotion render Fix out/Fix.mp4 && remotion render Donut out/Donut.mp4 && remotion render Layout out/Layout.mp4",
     "render:still": "remotion still SocialPreview out/social-preview.png",
-    "render:gif": "node scripts/to-gif.mjs"
+    "render:gif": "node scripts/to-gif.mjs",
+    "render:ad": "python scripts/make-sounds.py && remotion render Ad out/Ad.mp4 && remotion render AdWide out/AdWide.mp4"
   },
   "dependencies": {
     "@remotion/cli": "4.0.534",
