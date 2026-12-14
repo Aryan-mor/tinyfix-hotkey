@@ -24,6 +24,7 @@ config.ini
 demo/node_modules/
 demo/out/
 demo/.cache/
+demo/public/audio/
 
 # Local secrets and custom prompts (never commit)
 secrets.dpapi

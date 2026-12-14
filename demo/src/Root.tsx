@@ -10,6 +10,7 @@ import {
   LAYOUT_FRAMES,
   LayoutScene,
 } from "./scenes";
+import { AD_FRAMES, Ad } from "./Ad";
 import { SocialPreview } from "./SocialPreview";
 
 const size = { fps: 30, width: 1280, height: 720 };
@@ -37,6 +38,8 @@ export const RemotionRoot: React.FC = () => (
     <Composition id="Fix" component={FixScene} durationInFrames={FIX_FRAMES} {...size} />
     <Composition id="Donut" component={DonutScene} durationInFrames={DONUT_FRAMES} {...size} />
     <Composition id="Layout" component={LayoutScene} durationInFrames={LAYOUT_FRAMES} {...size} />
+    <Composition id="Ad" component={Ad} durationInFrames={AD_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="AdWide" component={Ad} durationInFrames={AD_FRAMES} fps={30} width={1280} height={720} />
     <Still id="SocialPreview" component={SocialPreview} width={1280} height={640} />
   </>
 );
