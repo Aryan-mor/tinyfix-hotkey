@@ -4,6 +4,8 @@
 
 TinyFix fixes, translates and rewrites the text you are typing, right where you type it: in chat, mail, your editor or a browser form. It lives in the system tray and works with the AI model you choose, in the language of your text.
 
+**[Try it in your browser](https://aryanmoradi.com/work/tinyfix)**, no install: the TinyFix page has a working donut menu with Fix, Translate, Rewrite, Improve prompt and the keyboard-layout swap.
+
 [![Latest release](https://img.shields.io/github/v/release/Aryan-mor/tinyfix-hotkey?label=download)](https://github.com/Aryan-mor/tinyfix-hotkey/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/Aryan-mor/tinyfix-hotkey)](LICENSE)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-7F77DD)
