@@ -128,7 +128,33 @@ const SKILLS: Skill[] = [
 ];
 
 const clickOf = (i: number) => (i === 0 ? FIX_CLICK : SKILLS[i].start + CLICK_AFTER);
-const END_START = SKILLS[4].start + SKILL_FRAMES;
+const OWN_START = SKILLS[4].start + SKILL_FRAMES;
+const OWN_FRAMES = 17 * BEAT;
+
+/** The last scene: the viewer writes a skill, it joins the donut as number 6, and its own shortcut runs it. */
+const OWN = {
+  start: OWN_START,
+  name: "Make it polite",
+  prompt: "Make this polite and warm. Keep it short.",
+  typeName: [OWN_START + 15, OWN_START + 33] as const,
+  typePrompt: [OWN_START + 39, OWN_START + 99] as const,
+  record: OWN_START + 120,
+  grow: OWN_START + 135,
+  sample: OWN_START + 165,
+  press: OWN_START + 195,
+};
+
+const OWN_SAMPLE: Skill = {
+  name: OWN.name,
+  tagline: "",
+  head: "Chat · Mehdi",
+  done: "Text changed",
+  start: OWN.sample,
+  before: "i told u already, the file is in the drive",
+  after: "As I mentioned, the file is in the drive. Let me know if you can’t find it.",
+};
+
+const END_START = OWN_START + OWN_FRAMES;
 const END_FRAMES = 105;
 export const AD_FRAMES = END_START + END_FRAMES;
 
@@ -189,7 +215,6 @@ const SIZE = 264;
 const OUTER = 130;
 const INNER = 58;
 const GAP = 2.5;
-const STEP = 360 / SKILLS.length;
 
 const polar = (radius: number, degrees: number): [number, number] => {
   const a = (degrees * Math.PI) / 180;
@@ -204,11 +229,20 @@ const sectorPath = (from: number, to: number) => {
   return `M ${ox1} ${oy1} A ${OUTER} ${OUTER} 0 0 1 ${ox2} ${oy2} L ${ix2} ${iy2} A ${INNER} ${INNER} 0 0 0 ${ix1} ${iy1} Z`;
 };
 
-const SEGMENTS = SKILLS.map((skill, i) => {
-  const mid = -90 + i * STEP;
-  const [x, y] = polar((OUTER + INNER) / 2, mid);
-  return { name: skill.name, d: sectorPath(mid - STEP / 2 + GAP / 2, mid + STEP / 2 - GAP / 2), x, y };
-});
+const NAMES = [...SKILLS.map((skill) => skill.name), OWN.name];
+
+/** The ring with the first `count` skills: one sector each, clockwise from the top. */
+const segmentsFor = (count: number) => {
+  const step = 360 / count;
+  return NAMES.slice(0, count).map((name, i) => {
+    const mid = -90 + i * step;
+    const [x, y] = polar((OUTER + INNER) / 2, mid);
+    return { name, d: sectorPath(mid - step / 2 + GAP / 2, mid + step / 2 - GAP / 2), x, y };
+  });
+};
+
+const SEGMENTS = segmentsFor(SKILLS.length);
+const SEGMENTS_OWN = segmentsFor(NAMES.length);
 
 /** Where the mouse clicks a segment, in composition px: just below and right of its label, so the label stays readable. */
 const segmentPoint = (i: number, donut: { x: number; y: number; size: number }) => {
@@ -223,13 +257,17 @@ const SkillLabel: React.FC = () => {
   const frame = useCurrentFrame();
   const L = useLayout();
   const i = skillAt(frame);
-  const s = SKILLS[i];
-  const t = ease(frame, s.start, s.start + 12);
+  const own = frame >= OWN.start;
+  const from = own ? OWN.start : SKILLS[i].start;
+  const label = own
+    ? { step: "YOUR OWN SKILL", name: "Write your own", tagline: "Your prompt, in the donut or on a shortcut." }
+    : { step: `SKILL ${i + 1} / ${SKILLS.length}`, name: SKILLS[i].name, tagline: SKILLS[i].tagline };
+  const t = ease(frame, from, from + 12);
   const out = 1 - ease(frame, END_START - 8, END_START);
   return (
     <div style={{ position: "absolute", top: L.labelTop, left: L.pad, right: L.pad, opacity: t * out }}>
       <div style={{ fontFamily: P.mono, fontSize: L.stepSize, color: P.penText, letterSpacing: 1 }}>
-        SKILL {i + 1} / {SKILLS.length}
+        {label.step}
       </div>
       <div
         style={{
@@ -241,9 +279,9 @@ const SkillLabel: React.FC = () => {
           translate: `${(1 - t) * 24}px 0px`,
         }}
       >
-        {s.name.includes("⇄") ? <SwapName /> : s.name}
+        {label.name.includes("⇄") ? <SwapName /> : label.name}
       </div>
-      <div style={{ fontSize: L.taglineSize, color: P.muted, marginTop: L.tall ? 10 : 4 }}>{s.tagline}</div>
+      <div style={{ fontSize: L.taglineSize, color: P.muted, marginTop: L.tall ? 10 : 4 }}>{label.tagline}</div>
     </div>
   );
 };
@@ -387,19 +425,19 @@ const Toast: React.FC<{ text: string; at: number; size: number }> = ({ text, at,
   );
 };
 
-const Field: React.FC = () => {
+const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+
+/** The message box the skills work on: a title line, the text, and the toast once a skill has run. */
+const FieldFrame: React.FC<{ head: string; fade: number; toast?: React.ReactNode; children: React.ReactNode }> = ({
+  head,
+  fade,
+  toast,
+  children,
+}) => {
   const frame = useCurrentFrame();
   const L = useLayout();
-  const i = skillAt(frame);
-  const skill = SKILLS[i];
-  const done = clickOf(i) + 3;
   const appear = ease(frame, HOOK_END, HOOK_END + 14);
-  const swap = i === 0 ? 1 : ease(frame, skill.start, skill.start + 10);
   const out = 1 - ease(frame, END_START - 8, END_START);
-  const select =
-    i === 0
-      ? interpolate(frame, [DRAG.from, DRAG.to], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
-      : ease(frame, skill.start + 4, skill.start + 16);
   return (
     <div
       style={{
@@ -426,25 +464,137 @@ const Field: React.FC = () => {
             paddingBottom: L.tall ? 16 : 10,
             marginBottom: L.tall ? 22 : 14,
             borderBottom: `1.5px solid ${P.line}`,
-            opacity: swap,
+            opacity: fade,
           }}
         >
-          {skill.head}
+          {head}
         </div>
-        <div style={{ fontSize: L.textSize, lineHeight: 1.75, opacity: swap }}>
-          {i === 0 ? <FixText select={select} done={done} /> : <WholeText skill={skill} select={select} done={done} />}
-        </div>
+        <div style={{ fontSize: L.textSize, lineHeight: 1.75, opacity: fade }}>{children}</div>
       </div>
-      {frame >= done && <Toast text={skill.done} at={done + 2} size={L.tall ? 28 : 16} />}
+      {toast}
     </div>
   );
 };
 
-const KeyCaps: React.FC = () => {
+const Field: React.FC = () => {
   const frame = useCurrentFrame();
   const L = useLayout();
-  const show = ease(frame, KEYS_PRESS - 15, KEYS_PRESS - 5) * (1 - ease(frame, DONUT_OPEN - 2, DONUT_OPEN + 4));
-  const press = pulse(frame, KEYS_PRESS, KEYS_PRESS + 2, KEYS_PRESS + 8, KEYS_PRESS + 11);
+  if (frame >= OWN.start) return <OwnField />;
+  const i = skillAt(frame);
+  const skill = SKILLS[i];
+  const done = clickOf(i) + 3;
+  const fade = i === 0 ? 1 : ease(frame, skill.start, skill.start + 10);
+  const select =
+    i === 0 ? interpolate(frame, [DRAG.from, DRAG.to], [0, 1], clamp) : ease(frame, skill.start + 4, skill.start + 16);
+  return (
+    <FieldFrame
+      head={skill.head}
+      fade={fade}
+      toast={frame >= done && <Toast text={skill.done} at={done + 2} size={L.tall ? 28 : 16} />}
+    >
+      {i === 0 ? <FixText select={select} done={done} /> : <WholeText skill={skill} select={select} done={done} />}
+    </FieldFrame>
+  );
+};
+
+/** The first characters of `text`, as if typed between two frames. */
+const typed = (text: string, [from, to]: readonly [number, number], frame: number) =>
+  text.slice(0, Math.round(interpolate(frame, [from, to], [0, text.length], clamp)));
+
+const TypingCaret: React.FC<{ on: boolean }> = ({ on }) => {
+  const frame = useCurrentFrame();
+  if (!on || Math.floor(frame / 8) % 2 === 1) return null;
+  return (
+    <span
+      style={{ display: "inline-block", width: 3, height: "1em", background: P.pen, verticalAlign: "-0.15em", marginLeft: 3 }}
+    />
+  );
+};
+
+const EditorRow: React.FC<{ label: string; first?: boolean; children: React.ReactNode }> = ({ label, first, children }) => {
+  const L = useLayout();
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: `${L.tall ? 170 : 96}px minmax(0, 1fr)`,
+        gap: L.tall ? 20 : 12,
+        alignItems: "baseline",
+        padding: `${first ? 0 : L.tall ? 16 : 9}px 0 ${L.tall ? 16 : 9}px`,
+        borderTop: first ? "none" : `1.5px solid ${P.line}`,
+        lineHeight: 1.4,
+      }}
+    >
+      <div style={{ fontFamily: P.mono, fontSize: L.headSize, color: P.muted }}>{label}</div>
+      <div>{children}</div>
+    </div>
+  );
+};
+
+const Chord: React.FC<{ keys: string[] }> = ({ keys }) => {
+  const L = useLayout();
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: L.tall ? 10 : 6, fontFamily: P.mono, fontSize: "0.8em" }}>
+      {keys.map((key, i) => (
+        <React.Fragment key={key}>
+          {i > 0 && <span style={{ color: P.muted }}>+</span>}
+          <span style={{ padding: "0.1em 0.45em", border: `1.5px solid ${P.line2}`, borderRadius: 6, background: P.bg }}>{key}</span>
+        </React.Fragment>
+      ))}
+    </span>
+  );
+};
+
+/** Settings, Skills, Add skill: a name and a prompt typed in, a shortcut recorded; then the new skill at work. */
+const OwnField: React.FC = () => {
+  const frame = useCurrentFrame();
+  const L = useLayout();
+  if (frame >= OWN.sample) {
+    const done = OWN.press + 3;
+    return (
+      <FieldFrame
+        head={`${OWN_SAMPLE.head} · your own skill`}
+        fade={ease(frame, OWN.sample, OWN.sample + 10)}
+        toast={frame >= done && <Toast text={OWN_SAMPLE.done} at={done + 2} size={L.tall ? 28 : 16} />}
+      >
+        <WholeText skill={OWN_SAMPLE} select={ease(frame, OWN.sample + 4, OWN.sample + 16)} done={done} />
+      </FieldFrame>
+    );
+  }
+  const fade = ease(frame, OWN.start, OWN.start + 10) * (1 - ease(frame, OWN.sample - 8, OWN.sample));
+  const enabled = ease(frame, OWN.grow, OWN.grow + 10);
+  return (
+    <FieldFrame head="Settings · Skills · Add skill" fade={fade}>
+      <div style={{ fontSize: L.textSize * 0.8 }}>
+        <EditorRow label="Name" first>
+          {typed(OWN.name, OWN.typeName, frame)}
+          <TypingCaret on={frame < OWN.typePrompt[0]} />
+        </EditorRow>
+        <EditorRow label="Prompt">
+          {typed(OWN.prompt, OWN.typePrompt, frame)}
+          <TypingCaret on={frame >= OWN.typePrompt[0] && frame < OWN.record} />
+        </EditorRow>
+        <EditorRow label="Shortcut">
+          {frame >= OWN.record ? (
+            <Chord keys={["Ctrl", "Alt", "P"]} />
+          ) : (
+            <span style={{ color: P.muted }}>Click, then press a shortcut</span>
+          )}
+        </EditorRow>
+        <EditorRow label="Enabled">
+          <span style={{ opacity: enabled, color: P.penText, fontWeight: 600 }}>✓ In the donut as number 6</span>
+        </EditorRow>
+      </div>
+    </FieldFrame>
+  );
+};
+
+/** A shortcut over the donut's spot: shown before `at`, pressed at `at`, gone at `hideAt`. */
+const KeyCaps: React.FC<{ keys: string[]; at: number; hideAt: number }> = ({ keys, at, hideAt }) => {
+  const frame = useCurrentFrame();
+  const L = useLayout();
+  const show = ease(frame, at - 15, at - 5) * (1 - ease(frame, hideAt - 2, hideAt + 4));
+  const press = pulse(frame, at, at + 2, at + 8, at + 11);
   if (show <= 0) return null;
   const k = L.tall ? 1.5 : 1;
   return (
@@ -461,7 +611,7 @@ const KeyCaps: React.FC = () => {
         scale: String(0.94 + 0.06 * show),
       }}
     >
-      {["Ctrl", "Alt", "M"].map((key, i) => (
+      {keys.map((key, i) => (
         <React.Fragment key={key}>
           {i > 0 && <span style={{ fontSize: 26 * k, color: P.muted }}>+</span>}
           <div
@@ -497,10 +647,16 @@ const Donut: React.FC = () => {
   const out = 1 - ease(frame, END_START - 8, END_START);
   if (open <= 0) return null;
   const i = skillAt(frame);
-  const pressedIndex = frame >= clickOf(i) ? i : i > 0 ? i - 1 : -1;
-  const hover = frame >= clickOf(i) - 12 && frame < clickOf(i) ? i : -1;
+  const own = frame >= OWN.start;
+  const grown = frame >= OWN.grow;
+  const segs = grown ? SEGMENTS_OWN : SEGMENTS;
+  const pressedIndex = own ? -1 : frame >= clickOf(i) ? i : i > 0 ? i - 1 : -1;
+  const hover = !own && frame >= clickOf(i) - 12 && frame < clickOf(i) ? i : -1;
+  const added = grown ? SKILLS.length : -1;
+  const bump = 1 + 0.06 * pulse(frame, OWN.grow, OWN.grow + 5, OWN.grow + 8, OWN.grow + 16);
+  const dim = 1 - 0.92 * pulse(frame, OWN.press - 15, OWN.press - 5, OWN.press + 22, OWN.press + 32);
   const k = L.donut.size / SIZE;
-  const hubName = pressedIndex >= 0 ? SKILLS[pressedIndex].name : "Skills";
+  const hubName = grown ? OWN.name : pressedIndex >= 0 ? SKILLS[pressedIndex].name : "Skills";
   return (
     <div
       style={{
@@ -509,26 +665,26 @@ const Donut: React.FC = () => {
         top: L.donut.y - L.donut.size / 2,
         width: L.donut.size,
         height: L.donut.size,
-        opacity: open * out,
-        scale: String(0.82 + 0.18 * open),
+        opacity: open * out * dim,
+        scale: String((0.82 + 0.18 * open) * bump),
         rotate: `${(1 - open) * -20}deg`,
       }}
     >
       <svg width="100%" height="100%" viewBox={`0 0 ${SIZE} ${SIZE}`} style={{ position: "absolute", inset: 0 }}>
-        {SEGMENTS.map((seg, s) => (
+        {segs.map((seg, s) => (
           <path
-            key={s}
+            key={`${segs.length}-${s}`}
             d={seg.d}
-            fill={s === pressedIndex ? P.text : s === hover ? P.panel : P.surface}
+            fill={s === pressedIndex ? P.text : s === added ? P.select : s === hover ? P.panel : P.surface}
             stroke={P.line2}
             strokeWidth={1 / k + 0.4}
           />
         ))}
         <circle cx={SIZE / 2} cy={SIZE / 2} r={INNER - 7} fill={P.bg} stroke={P.line2} strokeWidth={1 / k + 0.4} />
       </svg>
-      {SEGMENTS.map((seg, s) => (
+      {segs.map((seg, s) => (
         <div
-          key={s}
+          key={`${segs.length}-${s}`}
           style={{
             position: "absolute",
             left: seg.x * k,
@@ -561,7 +717,7 @@ const Donut: React.FC = () => {
         }}
       >
         {hubName}
-        <div style={{ fontFamily: P.mono, fontSize: 10 * k, fontWeight: 400, color: P.muted, marginTop: 2 * k }}>1–5</div>
+        <div style={{ fontFamily: P.mono, fontSize: 10 * k, fontWeight: 400, color: P.muted, marginTop: 2 * k }}>1–{segs.length}</div>
       </div>
     </div>
   );
@@ -602,7 +758,7 @@ const Cursor: React.FC = () => {
       y = a.y + (b.y - a.y) * t;
     }
   }
-  const show = ease(frame, HOOK_END + 2, HOOK_END + 10) * (1 - ease(frame, END_START - 10, END_START - 2));
+  const show = ease(frame, HOOK_END + 2, HOOK_END + 10) * (1 - ease(frame, OWN.start - 10, OWN.start - 2));
   const clicks = [DRAG.from, ...SKILLS.map((_, i) => clickOf(i))];
   const down = Math.max(...clicks.map((c) => pulse(frame, c - 1, c, c + 3, c + 6)));
   const ripple = clicks
@@ -701,7 +857,7 @@ const EndCard: React.FC = () => {
         TinyFix
       </div>
       <div style={{ fontFamily: P.display, fontStyle: "italic", fontSize: 34 * k, color: P.penText, lineHeight: 1.2 }}>
-        Fix, translate and rewrite any text.
+        Fix, translate, rewrite. Or write your own.
       </div>
       <div style={{ fontFamily: P.mono, fontSize: 17 * k, color: P.muted, marginTop: 6 * k, opacity: u }}>
         Free · Open source (MIT) · Windows 10/11
@@ -735,6 +891,10 @@ const Sfx: React.FC<{ at: number; src: string; volume?: number }> = ({ at, src, 
   </Sequence>
 );
 
+/** A key sound every third frame while text is typed. */
+const typingFrames = ([from, to]: readonly [number, number]) =>
+  Array.from({ length: Math.floor((to - from) / 3) + 1 }, (_, n) => from + n * 3);
+
 const Sounds: React.FC = () => {
   const frame = useCurrentFrame();
   const music = interpolate(frame, [0, 10, AD_FRAMES - 30, AD_FRAMES], [0, 0.5, 0.5, 0], {
@@ -757,6 +917,19 @@ const Sounds: React.FC = () => {
           <Sfx at={clickOf(i) + 4} src="chime" volume={0.8} />
         </React.Fragment>
       ))}
+      <Sfx at={OWN.start} src="whoosh" volume={0.5} />
+      {[...typingFrames(OWN.typeName), ...typingFrames(OWN.typePrompt)].map((f) => (
+        <Sfx key={`type-${f}`} at={f} src="key" volume={0.35} />
+      ))}
+      {[0, 2, 4].map((d) => (
+        <Sfx key={`record-${d}`} at={OWN.record + d} src="key" volume={0.8} />
+      ))}
+      <Sfx at={OWN.grow} src="pop" />
+      <Sfx at={OWN.sample} src="whoosh" volume={0.35} />
+      {[0, 2, 4].map((d) => (
+        <Sfx key={`press-${d}`} at={OWN.press + d} src="key" />
+      ))}
+      <Sfx at={OWN.press + 4} src="chime" volume={0.8} />
       <Sfx at={END_START - 6} src="whoosh" volume={0.6} />
       <Sfx at={END_START + 10} src="chime" volume={0.6} />
     </>
@@ -768,7 +941,8 @@ export const Ad: React.FC = () => (
     <Hook />
     <SkillLabel />
     <Field />
-    <KeyCaps />
+    <KeyCaps keys={["Ctrl", "Alt", "M"]} at={KEYS_PRESS} hideAt={DONUT_OPEN} />
+    <KeyCaps keys={["Ctrl", "Alt", "P"]} at={OWN.press} hideAt={OWN.press + 28} />
     <Donut />
     <Cursor />
     <EndCard />

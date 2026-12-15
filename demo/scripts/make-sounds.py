@@ -13,8 +13,8 @@ RATE = 44100
 OUT = Path(__file__).resolve().parent.parent / "public" / "audio"
 BPM = 120
 BEAT = 60 / BPM
-# The ad is 690 frames at 30 fps; one extra bar lets the last note ring out.
-MUSIC_SECONDS = 24.0
+# The ad is 1035 frames (34.5 s) at 30 fps; the bed runs a little longer.
+MUSIC_SECONDS = 36.0
 
 rng = np.random.default_rng(7)
 
