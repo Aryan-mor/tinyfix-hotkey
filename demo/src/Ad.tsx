@@ -181,7 +181,7 @@ const useLayout = () => {
     ? {
         tall,
         pad: 90,
-        labelTop: 170,
+        labelTop: 140,
         stepSize: 30,
         nameSize: 112,
         taglineSize: 40,
@@ -266,7 +266,7 @@ const SkillLabel: React.FC = () => {
   const out = 1 - ease(frame, END_START - 8, END_START);
   return (
     <div style={{ position: "absolute", top: L.labelTop, left: L.pad, right: L.pad, opacity: t * out }}>
-      <div style={{ fontFamily: P.mono, fontSize: L.stepSize, color: P.penText, letterSpacing: 1 }}>
+      <div style={{ fontFamily: P.mono, fontSize: L.stepSize, color: P.penText, letterSpacing: 1, marginBottom: L.tall ? 20 : 10 }}>
         {label.step}
       </div>
       <div
@@ -281,7 +281,7 @@ const SkillLabel: React.FC = () => {
       >
         {label.name.includes("⇄") ? <SwapName /> : label.name}
       </div>
-      <div style={{ fontSize: L.taglineSize, color: P.muted, marginTop: L.tall ? 10 : 4 }}>{label.tagline}</div>
+      <div style={{ fontSize: L.taglineSize, color: P.muted, marginTop: L.tall ? 20 : 10 }}>{label.tagline}</div>
     </div>
   );
 };
@@ -690,7 +690,8 @@ const Donut: React.FC = () => {
             left: seg.x * k,
             top: seg.y * k,
             translate: "-50% -50%",
-            width: 80 * k,
+            // Six slices are narrower: wrap the labels so they stay inside their sector.
+            width: (segs.length > SKILLS.length ? 62 : 80) * k,
             textAlign: "center",
             fontSize: 12.6 * k,
             fontWeight: 600,
@@ -822,7 +823,7 @@ const Hook: React.FC = () => {
         letterSpacing: "-0.03em",
       }}
     >
-      <div style={{ fontFamily: P.mono, fontSize: size * 0.24, color: P.penText, marginBottom: size * 0.3, opacity: a, letterSpacing: 2 }}>
+      <div style={{ fontFamily: P.mono, fontSize: size * 0.24, color: P.penText, marginBottom: size * 0.45, opacity: a, letterSpacing: 2 }}>
         TINYFIX
       </div>
       <div style={{ opacity: a, translate: `0px ${(1 - a) * 20}px` }}>
